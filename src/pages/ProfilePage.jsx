@@ -3,7 +3,9 @@ import { useTransactions } from '../context/TransactionContext'
 import { useCategories } from '../context/CategoriesContext'
 import CategoryManager from '../components/CategoryManager'
 import { usePrivacy } from '../context/PrivacyContext'
-import { useTheme } from '../context/ThemeContext'  // 👈 nuovo
+import { useTheme } from '../context/ThemeContext'
+import { useBudgets } from '../context/BudgetContext'
+import { useSavings } from '../context/SavingsContext'
 import BudgetManagerModal from '../components/BudgetManagerModal'
 import ExportModal from '../components/ExportModal'
 import FeedbackModal from '../components/FeedbackModal'
@@ -16,10 +18,19 @@ export default function ProfilePage() {
   const [showExportModal, setShowExportModal] = useState(false)
   const [showFeedbackModal, setShowFeedbackModal] = useState(false)
   const { isPrivacyEnabled, togglePrivacy } = usePrivacy()
-  const { theme, toggleTheme } = useTheme()  // 👈 nuovo
+  const { theme, toggleTheme } = useTheme()
+  const { budgets } = useBudgets()
+  const { goals } = useSavings()
 
   const exportJSON = () => {
-    const data = { transactions, categories }
+    const data = {
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      transactions,
+      categories,
+      budgets,
+      savingsGoals: goals
+    }
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -193,7 +204,7 @@ export default function ProfilePage() {
       </div>
 
       {/* Footer */}
-      <p className="text-xs text-[var(--text-secondary)] text-center pt-2">Fin.Io v1.0</p>
+      <p className="text-xs text-[var(--text-secondary)] text-center pt-2">Fin.Io v1.2.0</p>
 
       {/* Modali */}
       {showCategories && <CategoryManager onClose={() => setShowCategories(false)} />}

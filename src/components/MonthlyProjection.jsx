@@ -43,7 +43,7 @@ export default function MonthlyProjection() {
       const expense = monthData.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0)
       
       if (income > 0 || expense > 0) {
-        historicalMonths.push({ income, expense, key })
+        historicalMonths.push({ income, expense, key, days: new Date(y, Number(m), 0).getDate() })
       }
     }
 
@@ -69,10 +69,16 @@ export default function MonthlyProjection() {
 
     // Proiezione: se il mese è già iniziato, usiamo i dati reali + media storica per i giorni rimanenti
     const daysPassed = todayDate
-    const avgDailyExpense = avgHistoricalExpense / 30 // media giornaliera storica
-    const avgDailyIncome = avgHistoricalIncome / 30
+    // Media giornaliera calcolata sui giorni effettivi dei mesi storici disponibili.
+    const historicalDays = historicalMonths.reduce((sum, item) => sum + item.days, 0)
+    const avgDailyExpense = historicalDays > 0
+      ? historicalMonths.reduce((sum, item) => sum + item.expense, 0) / historicalDays
+      : 0
+    const avgDailyIncome = historicalDays > 0
+      ? historicalMonths.reduce((sum, item) => sum + item.income, 0) / historicalDays
+      : 0
 
-    // Spesa proiettata: spesa reale + media storica * giorni rimanenti
+    // Proiezione indicativa: dati reali del mese + ritmo medio giornaliero storico.
     const projectedExpense = currentExpense + (avgDailyExpense * daysRemaining)
     const projectedIncome = currentIncome + (avgDailyIncome * daysRemaining)
     const projectedBalance = projectedIncome - projectedExpense
@@ -80,12 +86,9 @@ export default function MonthlyProjection() {
     // Differenza rispetto al saldo attuale
     const difference = projectedBalance - currentBalance
 
-    // Limita la proiezione del saldo a un minimo di -5000€ (per evitare numeri assurdi)
-    const MIN_PROJECTED = -5000
-    const finalProjectedBalance = Math.max(projectedBalance, MIN_PROJECTED)
-
-    // Confronto con la media storica
-    const vsHistoricalExpense = currentExpense - avgHistoricalExpense
+    // Confronto tra spesa proiettata e media mensile storica (periodi omogenei).
+    const vsHistoricalExpense = projectedExpense - avgHistoricalExpense
+    const finalProjectedBalance = projectedBalance
     const vsHistoricalIncome = currentIncome - avgHistoricalIncome
 
     // Messaggio di avviso
@@ -93,7 +96,7 @@ export default function MonthlyProjection() {
     if (finalProjectedBalance < 0) {
       warning = {
         level: 'danger',
-        message: `⚠️ Attenzione: al ritmo attuale, finirai il mese con ${fmt(Math.abs(finalProjectedBalance))} di scoperto. Rivedi le tue spese!`
+        message: `⚠️ Attenzione: al ritmo attuale, chiuderai il mese con un saldo netto negativo di ${fmt(Math.abs(finalProjectedBalance))}. Rivedi le tue spese!`
       }
     } else if (finalProjectedBalance < 100 && finalProjectedBalance >= 0) {
       warning = {
@@ -108,12 +111,12 @@ export default function MonthlyProjection() {
     } else if (vsHistoricalExpense > 100) {
       warning = {
         level: 'warning',
-        message: `📊 Stai spendendo ${fmt(vsHistoricalExpense)} in più rispetto alla tua media storica (${fmt(avgHistoricalExpense)}/mese). Attenzione!`
+        message: `📊 La spesa prevista è ${fmt(vsHistoricalExpense)} sopra la tua media storica (${fmt(avgHistoricalExpense)}/mese). Attenzione!`
       }
     } else if (vsHistoricalExpense < -50) {
       warning = {
         level: 'success',
-        message: `📉 Stai spendendo ${fmt(Math.abs(vsHistoricalExpense))} in meno rispetto alla tua media storica (${fmt(avgHistoricalExpense)}/mese). Ottimo lavoro!`
+        message: `📉 La spesa prevista è ${fmt(Math.abs(vsHistoricalExpense))} sotto la tua media storica (${fmt(avgHistoricalExpense)}/mese). Ottimo lavoro!`
       }
     }
 
@@ -214,12 +217,12 @@ export default function MonthlyProjection() {
 
       {/* Griglia 4 colonne come InsightsPanel */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {/* Saldo attuale */}
+        {/* Saldo netto del mese */}
         <div className="flex items-center justify-between p-3 rounded-xl bg-white/5">
           <div className="flex items-center gap-2">
             <span className="text-lg">💰</span>
             <div>
-              <p className="text-[10px] text-[var(--text-secondary)]">Saldo attuale</p>
+              <p className="text-[10px] text-[var(--text-secondary)]">Saldo netto del mese</p>
               <p className={`text-sm font-semibold ${currentBalance >= 0 ? 'text-[var(--success)]' : 'text-[var(--danger)]'}`}>
                 {fmt(currentBalance)}
               </p>
@@ -250,7 +253,7 @@ export default function MonthlyProjection() {
                 {fmt(avgHistoricalExpense)}/mese
               </p>
               <p className={`text-[10px] font-medium ${vsHistoricalExpense <= 0 ? 'text-[var(--success)]' : 'text-[var(--danger)]'}`}>
-                {vsHistoricalExpense > 0 ? '+' : ''}{fmt(vsHistoricalExpense)} vs media
+                {vsHistoricalExpense > 0 ? '+' : ''}{fmt(vsHistoricalExpense)} vs media storica
               </p>
             </div>
           </div>

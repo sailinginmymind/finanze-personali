@@ -13,13 +13,14 @@ export default function InsightsPanel({ isYearly = false }) {
   const maskPercent = (val) => isPrivacyEnabled ? '***' : `${val >= 0 ? '+' : ''}${val.toFixed(1)}%`
 
   const insights = useMemo(() => {
-    // Se isYearly, usa TUTTE le transazioni (non filtrate per mese)
+    // In modalità annuale considera l'anno corrente, come il filtro globale.
     const data = isYearly ? transactions : filteredTransactions
     const currentMonth = monthFilter
 
     if (isYearly) {
       // Calcoli per l'ANNO: da gennaio al mese corrente
       const year = new Date().getFullYear()
+      const monthsElapsed = new Date().getMonth() + 1
       const yearTransactions = transactions.filter(t => t.date.startsWith(`${year}`))
       
       const income = yearTransactions.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0)
@@ -28,7 +29,12 @@ export default function InsightsPanel({ isYearly = false }) {
       
       // Anno precedente per trend
       const prevYear = year - 1
-      const prevYearTransactions = transactions.filter(t => t.date.startsWith(`${prevYear}`))
+      // Confronta periodi omogenei: da gennaio allo stesso mese dell'anno precedente.
+      const prevYearTransactions = transactions.filter(t => {
+        if (!t.date?.startsWith(`${prevYear}`)) return false
+        const transactionMonth = Number(t.date.slice(5, 7))
+        return transactionMonth <= monthsElapsed
+      })
       const prevIncome = prevYearTransactions.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0)
       const prevExpense = prevYearTransactions.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0)
       
@@ -36,7 +42,7 @@ export default function InsightsPanel({ isYearly = false }) {
       const expenseTrend = prevExpense ? ((expense - prevExpense) / prevExpense * 100) : null
       
       // Media mensile
-      const monthsCount = new Date().getMonth() + 1 // gennaio = 1, dicembre = 12
+      const monthsCount = monthsElapsed // gennaio = 1, dicembre = 12
       const avgMonthlyIncome = monthsCount > 0 ? income / monthsCount : 0
       const avgMonthlyExpense = monthsCount > 0 ? expense / monthsCount : 0
       

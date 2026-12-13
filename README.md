@@ -2,7 +2,6 @@
 
 [![Vite](https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vitejs.dev/)
 [![React](https://img.shields.io/badge/React-20232A?style=flat-square&logo=react&logoColor=61DAFB)](https://react.dev/)
-[![Supabase](https://img.shields.io/badge/Supabase-3ECF8E?style=flat-square&logo=supabase&logoColor=white)](https://supabase.com/)
 [![PWA](https://img.shields.io/badge/PWA-5A0FC8?style=flat-square&logo=pwa&logoColor=white)](https://web.dev/progressive-web-apps/)
 [![TailwindCSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=flat-square&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
@@ -16,7 +15,7 @@
 
 | Area | Funzionalità |
 |------|--------------|
-| **📊 Dashboard** | Riepilogo saldo, grafici entrate/spese, ultime transazioni, insights mensili/annuali, proiezione fine mese |
+| **📊 Dashboard** | Riepilogo saldo, andamento mensile, distribuzione delle spese per categoria, budget, insight e proiezione di fine mese |
 | **💳 Transazioni** | Aggiunta, modifica, eliminazione, filtri per tipo e categoria, ricerca, caricamento a lotti (infinite scroll) |
 | **📂 Categorie** | Gestione personalizzata di categorie di spesa e entrata (colori, emoji, nomi) |
 | **💰 Budget** | Imposta limiti mensili per categoria, monitora il progresso con barre di avanzamento |
@@ -25,8 +24,13 @@
 | **🌓 Tema** | Modalità Chiara/Scura con persistenza locale |
 | **🔒 Privacy** | Toggle privacy che maschera tutti gli importi con asterischi |
 | **📱 PWA** | Installabile su mobile e desktop, funziona offline, notifiche di aggiornamento |
-| **🔐 Autenticazione** | Login/Registrazione con Supabase, sessione persistente ("Ricordami") |
 | **🔄 Aggiornamenti** | Banner di aggiornamento con changelog integrato |
+
+---
+
+## 💾 Dati e sincronizzazione
+
+La versione attuale salva i dati nel `localStorage` del browser. Questo significa che i dati restano sul dispositivo/browser in uso e non vengono sincronizzati automaticamente tra telefono e computer. Non è attualmente presente un backend Supabase né un sistema di autenticazione: per questo è importante utilizzare periodicamente la funzione di backup JSON.
 
 ---
 
@@ -37,10 +41,8 @@
 | **React 19** | Framework UI con Hooks e Context API |
 | **Vite 8** | Build tool ultra-veloce con HMR |
 | **TailwindCSS 4** | Styling utility-first e temi dinamici |
-| **Supabase** | Backend serverless (Auth, Database, Storage) |
-| **Recharts** | Grafici interattivi per dashboard |
-| **jsPDF + autoTable** | Generazione PDF con tabelle e styling |
-| **html2canvas** | Renderizzazione emoji e layout avanzati in PDF |
+| **localStorage** | Persistenza locale di transazioni, categorie, budget, obiettivi e preferenze |
+| **Recharts** | Grafici interattivi per andamento mensile e distribuzione delle spese |
 | **Vite PWA** | Configurazione PWA con Service Worker e Workbox |
 | **React Router 7** | Routing lato client con lazy loading |
 | **UUID** | Generazione ID univoci per transazioni e obiettivi |

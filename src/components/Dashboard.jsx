@@ -1,18 +1,14 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useTransactions } from '../context/TransactionContext'
 import { useCategories } from '../context/CategoriesContext'
-import { useBudgets } from '../context/BudgetContext'
 import { usePrivacy } from '../context/PrivacyContext'
 import { formatCurrency, maskCurrency, formatNumber, maskNumber } from '../utils/format'
 import InsightsPanel from './InsightsPanel'
 import MonthlyProjection from './MonthlyProjection'
 import SavingsGoals from './SavingsGoals'
 import TransactionItem from './TransactionItem'
-import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer, Cell
-} from 'recharts'
+import AnalyticsPanel from './AnalyticsPanel'
 
 // Icona occhio (aperto / chiuso) in stile outline
 const EyeIcon = ({ closed }) => (
@@ -28,29 +24,10 @@ const EyeIcon = ({ closed }) => (
   </svg>
 )
 
-function CustomBarTooltip({ active, payload }) {
-  const { isPrivacyEnabled } = usePrivacy()
-  const fmt = isPrivacyEnabled ? maskCurrency : formatCurrency
-  if (active && payload && payload.length) {
-    const data = payload[0].payload
-    return (
-      <div className="bg-[var(--bg-secondary)] border border-[var(--border)] rounded-xl p-3 shadow-xl text-sm">
-        <p className="text-[var(--text-primary)] font-medium flex items-center gap-2">
-          <span className="text-lg">{data.emoji}</span> {data.name}
-        </p>
-        <p className="text-[var(--text-secondary)] mt-1">{fmt(data.value)}</p>
-      </div>
-    )
-  }
-  return null
-}
-
 export default function Dashboard() {
   const { filteredTransactions, transactions, monthFilter } = useTransactions()
   const { categories } = useCategories()
-  const { getBudget } = useBudgets()
   const { isPrivacyEnabled, togglePrivacy } = usePrivacy()
-  const [activeTab, setActiveTab] = useState('expense')
 
   const fmt = isPrivacyEnabled ? maskCurrency : formatCurrency
   const fmtNumber = isPrivacyEnabled ? maskNumber : formatNumber
@@ -60,55 +37,19 @@ export default function Dashboard() {
     const expense = filteredTransactions.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0)
     const balance = income - expense
 
-    let prevMonthIncome = 0, prevMonthExpense = 0
-    if (monthFilter !== 'all') {
-      const [year, month] = monthFilter.split('-').map(Number)
-      const prevDate = new Date(year, month - 2, 1)
-      const prevMonthStr = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`
-      prevMonthIncome = transactions.filter(t => t.type === 'income' && t.date.startsWith(prevMonthStr)).reduce((s, t) => s + t.amount, 0)
-      prevMonthExpense = transactions.filter(t => t.type === 'expense' && t.date.startsWith(prevMonthStr)).reduce((s, t) => s + t.amount, 0)
-    }
-    const incomeTrend = prevMonthIncome ? ((income - prevMonthIncome) / prevMonthIncome * 100) : null
-    const expenseTrend = prevMonthExpense ? ((expense - prevMonthExpense) / prevMonthExpense * 100) : null
-
-    const expenseByCategory = categories.expense
-      .map(cat => ({
-        name: cat.name,
-        value: filteredTransactions.filter(t => t.type === 'expense' && t.category === cat.name).reduce((s, t) => s + t.amount, 0),
-        color: cat.color,
-        emoji: cat.emoji
-      }))
-      .filter(c => c.value > 0)
-      .sort((a, b) => b.value - a.value)
-
-    const incomeByCategory = categories.income
-      .map(cat => ({
-        name: cat.name,
-        value: filteredTransactions.filter(t => t.type === 'income' && t.category === cat.name).reduce((s, t) => s + t.amount, 0),
-        color: cat.color,
-        emoji: cat.emoji
-      }))
-      .filter(c => c.value > 0)
-      .sort((a, b) => b.value - a.value)
-
     // Ultime 5 transazioni per il mese selezionato (filteredTransactions)
     const recentTransactions = [...filteredTransactions]
       .sort((a, b) => b.date.localeCompare(a.date))
       .slice(0, 5)
 
-    // Ultime 10 transazioni di TUTTO l'archivio per la vista "Tutto l'anno"
-    const allTransactions = [...transactions]
+    // Ultime 10 transazioni dell'anno corrente nella vista "Tutto l'anno"
+    const allTransactions = [...filteredTransactions]
       .sort((a, b) => b.date.localeCompare(a.date))
       .slice(0, 10)
 
-    return { 
-      income, expense, balance, incomeTrend, expenseTrend, 
-      expenseByCategory, incomeByCategory, 
-      recentTransactions, allTransactions 
-    }
-  }, [filteredTransactions, transactions, monthFilter, categories])
+    return { income, expense, balance, recentTransactions, allTransactions }
+  }, [filteredTransactions])
 
-  const currentData = activeTab === 'expense' ? stats.expenseByCategory : stats.incomeByCategory
 
   return (
     <section className="space-y-5">
@@ -116,7 +57,7 @@ export default function Dashboard() {
       <div className="bg-[var(--bg-secondary)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 shadow-lg">
         <div className="flex items-center justify-between mb-2">
           <p className="text-sm font-medium text-[var(--text-secondary)]">
-            Saldo {monthFilter !== 'all' ? 'del mese' : 'totale'}
+            Saldo {monthFilter !== 'all' ? 'del mese' : 'dell’anno'}
           </p>
           <button
             onClick={togglePrivacy}
@@ -156,6 +97,8 @@ export default function Dashboard() {
 
       {/* Obiettivi di risparmio (sempre visibili) */}
       <SavingsGoals />
+
+      <AnalyticsPanel />
 
       {/* Se "Tutto l'anno" mostra le ultime transazioni, altrimenti le ultime transazioni del mese */}
       {monthFilter === 'all' ? (
@@ -202,90 +145,6 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* Tab: Spese / Entrate con budget */}
-      <div className="bg-[var(--bg-secondary)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 shadow-lg">
-        <div className="flex gap-2 mb-4">
-          <button
-            onClick={() => setActiveTab('expense')}
-            className={`px-4 py-1.5 rounded-full text-xs font-medium transition-all ${
-              activeTab === 'expense' ? 'bg-[var(--danger)]/20 text-[var(--danger)]' : 'bg-white/5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            Spese
-          </button>
-          <button
-            onClick={() => setActiveTab('income')}
-            className={`px-4 py-1.5 rounded-full text-xs font-medium transition-all ${
-              activeTab === 'income' ? 'bg-[var(--success)]/20 text-[var(--success)]' : 'bg-white/5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            Entrate
-          </button>
-        </div>
-
-        {currentData.length === 0 ? (
-          <p className="text-[var(--text-secondary)] text-center py-8 text-sm">
-            Nessuna {activeTab === 'expense' ? 'spesa' : 'entrata'}
-          </p>
-        ) : (
-          <>
-            {/* 👇 CONTENITORE GRAFICO CON min-height FISSA per ridurre CLS */}
-            <div style={{ minHeight: '240px', width: '100%' }}>
-              <ResponsiveContainer width="100%" height={Math.max(currentData.length * 44, 200)}>
-                <BarChart layout="vertical" data={currentData} margin={{ left: 0, right: 20 }}>
-                  <defs>
-                    {currentData.map((entry, idx) => (
-                      <linearGradient key={idx} id={`barGrad-${activeTab}-${idx}`} x1="0" y1="0" x2="1" y2="0">
-                        <stop offset="0%" stopColor={entry.color} stopOpacity={0.9} />
-                        <stop offset="100%" stopColor={entry.color} stopOpacity={0.4} />
-                      </linearGradient>
-                    ))}
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
-                  <XAxis type="number" tick={{ fill: 'var(--text-secondary)', fontSize: 12 }} />
-                  <YAxis dataKey="name" type="category" tick={{ fill: 'var(--text-primary)', fontSize: 13 }} width={100} axisLine={false} tickLine={false} />
-                  <Tooltip content={<CustomBarTooltip />} cursor={{ fill: 'rgba(255,255,255,0.02)' }} />
-                  <Bar dataKey="value" radius={[0,8,8,0]} isAnimationActive={false} barSize={24}>
-                    {currentData.map((entry, idx) => (
-                      <Cell key={idx} fill={`url(#barGrad-${activeTab}-${idx})`} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-
-            {activeTab === 'expense' && monthFilter !== 'all' && (
-              <div className="mt-4 space-y-2">
-                <h3 className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Budget mensile</h3>
-                {stats.expenseByCategory.map(cat => {
-                  const budget = getBudget(monthFilter, cat.name)
-                  if (budget === 0) return null
-                  const spent = cat.value
-                  const percent = Math.min((spent / budget) * 100, 100)
-                  const isOver = spent > budget
-                  return (
-                    <div key={cat.name} className="flex items-center gap-2 text-xs">
-                      <span className="w-20 truncate text-[var(--text-secondary)]">{cat.emoji} {cat.name}</span>
-                      <div className="flex-1 h-1.5 bg-[var(--border)] rounded-full overflow-hidden">
-                        <div
-                          className="h-full rounded-full transition-all"
-                          style={{
-                            width: `${percent}%`,
-                            backgroundColor: isOver ? 'var(--danger)' : cat.color
-                          }}
-                        />
-                      </div>
-                      <span className="w-20 text-right text-[var(--text-secondary)]">
-                        {fmt(spent)} / {fmt(budget)}
-                      </span>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-          </>
-        )}
-      </div>
     </section>
   )
 }
