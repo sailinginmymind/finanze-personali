@@ -1,43 +1,76 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react'
+import { supabase } from '../lib/supabase'
+import { useAuth } from './AuthContext'
+import { useData } from './DataProvider'
 
 const BudgetContext = createContext()
-const STORAGE_KEY = 'finance_budgets'
-
-function getInitial() {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY)
-    if (stored) return JSON.parse(stored)
-  } catch (e) {}
-  return {}
-}
 
 export function BudgetProvider({ children }) {
-  const [budgets, setBudgets] = useState(getInitial)
+  const { user } = useAuth()
+  const { data } = useData()
+  const [budgets, setBudgets] = useState({})
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(budgets))
-  }, [budgets])
+    if (user && data?.budgets) {
+      const transformed = {}
+      data.budgets.forEach(b => {
+        if (Number(b.amount) <= 0) return
+        if (!transformed[b.month]) transformed[b.month] = {}
+        transformed[b.month][b.category] = b.amount
+      })
+      setBudgets(transformed)
+    } else if (user && !data) {
+      loadBudgets()
+    } else {
+      setBudgets({})
+    }
+  }, [user, data?.budgets])
 
-  const setBudget = useCallback((month, category, amount) => {
-    setBudgets(prev => {
-      const monthKey = month // formato 'YYYY-MM'
-      const updated = {
-        ...prev,
-        [monthKey]: {
-          ...(prev[monthKey] || {}),
-          [category]: amount
-        }
-      }
-      // Se amount è 0 o vuoto, rimuovi la categoria dal mese per pulizia
-      if (amount === 0 || amount === '' || amount === null) {
-        delete updated[monthKey][category]
-        if (Object.keys(updated[monthKey]).length === 0) {
-          delete updated[monthKey]
-        }
-      }
-      return updated
+  const loadBudgets = async () => {
+    if (!user) return
+    const { data, error } = await supabase
+      .from('budgets')
+      .select('*')
+      .eq('user_id', user.id)
+    if (error) {
+      console.error('Errore caricamento budget:', error)
+      return
+    }
+    const transformed = {}
+    data.forEach(b => {
+      if (Number(b.amount) <= 0) return
+      if (!transformed[b.month]) transformed[b.month] = {}
+      transformed[b.month][b.category] = b.amount
     })
-  }, [])
+    setBudgets(transformed)
+  }
+
+  const setBudget = async (month, category, amount) => {
+    if (!user) return
+    const { error } = await supabase.from('budgets').upsert({
+      user_id: user.id,
+      month,
+      category,
+      amount: amount || 0
+    }, { onConflict: 'user_id, month, category' })
+    if (error) {
+      console.error('Errore salvataggio budget:', error)
+      return
+    }
+    setBudgets(prev => {
+      const newMonth = { ...(prev[month] || {}) }
+      if (amount === 0) {
+        delete newMonth[category]
+      } else {
+        newMonth[category] = amount
+      }
+      if (Object.keys(newMonth).length === 0) {
+        const { [month]: _, ...rest } = prev
+        return rest
+      }
+      return { ...prev, [month]: newMonth }
+    })
+  }
 
   const getBudget = (month, category) => {
     return budgets[month]?.[category] || 0

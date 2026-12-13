@@ -1,4 +1,7 @@
 import { createContext, useContext, useState, useEffect } from 'react'
+import { supabase } from '../lib/supabase'
+import { useAuth } from './AuthContext'
+import { useData } from './DataProvider'
 
 const CategoriesContext = createContext()
 
@@ -20,61 +23,110 @@ const DEFAULT_CATEGORIES = {
   ]
 }
 
-const STORAGE_KEY = 'finance_categories'
-
-function normalizeCategoryItem(item, type) {
-  if (typeof item === 'object' && item !== null && typeof item.name === 'string') {
-    return {
-      name: item.name,
-      color: item.color || '#64748B',
-      emoji: item.emoji || '📌'
-    }
-  }
-  if (typeof item === 'string') {
-    const defaults = DEFAULT_CATEGORIES[type]
-    const found = defaults.find(c => c.name === item)
-    return found ? { ...found } : { name: item, color: '#64748B', emoji: '📌' }
-  }
-  return { name: 'Sconosciuto', color: '#64748B', emoji: '❓' }
-}
-
-function getInitial() {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY)
-    if (stored) {
-      const parsed = JSON.parse(stored)
-      const normalized = { expense: [], income: [] }
-      for (const type of ['expense', 'income']) {
-        if (Array.isArray(parsed[type])) {
-          normalized[type] = parsed[type].map(item => normalizeCategoryItem(item, type))
-        } else {
-          normalized[type] = DEFAULT_CATEGORIES[type].map(c => ({ ...c }))
-        }
-      }
-      return normalized
-    }
-  } catch (e) {}
-  return JSON.parse(JSON.stringify(DEFAULT_CATEGORIES))
+function groupCategories(data) {
+  const result = { expense: [], income: [] }
+  data.forEach(cat => {
+    if (cat.type === 'expense') result.expense.push({ name: cat.name, color: cat.color, emoji: cat.emoji })
+    else if (cat.type === 'income') result.income.push({ name: cat.name, color: cat.color, emoji: cat.emoji })
+  })
+  return result
 }
 
 export function CategoriesProvider({ children }) {
-  const [categories, setCategories] = useState(getInitial)
+  const { user } = useAuth()
+  const { data } = useData()
+  const [categories, setCategories] = useState({ expense: [], income: [] })
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(categories))
-  }, [categories])
+    if (user && data?.categories) {
+      const grouped = groupCategories(data.categories)
+      setCategories(grouped)
+      setLoading(false)
+    } else if (user && !data) {
+      loadCategories()
+    } else {
+      setCategories({ expense: [], income: [] })
+      setLoading(false)
+    }
+  }, [user, data?.categories])
 
-  const addCategory = (type, name, color = '#64748B', emoji = '📌') =>
+  const loadCategories = async () => {
+    if (!user) return
+    const { data, error } = await supabase
+      .from('categories')
+      .select('*')
+      .eq('user_id', user.id)
+    if (error) {
+      console.error('Errore caricamento categorie:', error)
+      setCategories(JSON.parse(JSON.stringify(DEFAULT_CATEGORIES)))
+      setLoading(false)
+      return
+    }
+    if (data.length === 0) {
+      const defaults = [...DEFAULT_CATEGORIES.expense, ...DEFAULT_CATEGORIES.income].map(c => ({
+        id: crypto.randomUUID(),
+        user_id: user.id,
+        type: DEFAULT_CATEGORIES.expense.includes(c) ? 'expense' : 'income',
+        name: c.name,
+        color: c.color,
+        emoji: c.emoji
+      }))
+      const { error: insertError } = await supabase.from('categories').insert(defaults)
+      if (insertError) {
+        console.error('Errore inserimento categorie default:', insertError)
+        setCategories(JSON.parse(JSON.stringify(DEFAULT_CATEGORIES)))
+        setLoading(false)
+        return
+      }
+      setCategories(JSON.parse(JSON.stringify(DEFAULT_CATEGORIES)))
+    } else {
+      setCategories(groupCategories(data))
+    }
+    setLoading(false)
+  }
+
+  const addCategory = async (type, name, color = '#64748B', emoji = '📌') => {
+    if (!user) return
+    const newCat = { id: crypto.randomUUID(), user_id: user.id, type, name, color, emoji }
+    const { error } = await supabase.from('categories').insert([newCat])
+    if (error) { console.error('Errore aggiunta categoria:', error); return }
     setCategories(prev => ({ ...prev, [type]: [...prev[type], { name, color, emoji }] }))
-  const removeCategory = (type, name) =>
+  }
+
+  const removeCategory = async (type, name) => {
+    if (!user) return
+    const { error } = await supabase.from('categories').delete().eq('user_id', user.id).eq('type', type).eq('name', name)
+    if (error) { console.error('Errore eliminazione categoria:', error); return }
     setCategories(prev => ({ ...prev, [type]: prev[type].filter(c => c.name !== name) }))
-  const updateCategory = (type, oldName, newCat) =>
-    setCategories(prev => ({ ...prev, [type]: prev[type].map(c => c.name === oldName ? { ...newCat } : c) }))
-  const renameCategory = (type, oldName, newName) =>
-    setCategories(prev => ({ ...prev, [type]: prev[type].map(c => c.name === oldName ? { ...c, name: newName } : c) }))
+  }
+
+  const updateCategory = async (type, oldName, newCat) => {
+    if (!user) return
+    const { error } = await supabase.from('categories')
+      .update({ name: newCat.name, color: newCat.color, emoji: newCat.emoji })
+      .eq('user_id', user.id).eq('type', type).eq('name', oldName)
+    if (error) { console.error('Errore aggiornamento categoria:', error); return }
+    setCategories(prev => ({
+      ...prev,
+      [type]: prev[type].map(c => c.name === oldName ? { ...newCat } : c)
+    }))
+  }
+
+  const renameCategory = async (type, oldName, newName) => {
+    if (!user) return
+    const { error } = await supabase.from('categories')
+      .update({ name: newName })
+      .eq('user_id', user.id).eq('type', type).eq('name', oldName)
+    if (error) { console.error('Errore rinomina categoria:', error); return }
+    setCategories(prev => ({
+      ...prev,
+      [type]: prev[type].map(c => c.name === oldName ? { ...c, name: newName } : c)
+    }))
+  }
 
   return (
-    <CategoriesContext.Provider value={{ categories, addCategory, removeCategory, updateCategory, renameCategory }}>
+    <CategoriesContext.Provider value={{ categories, addCategory, removeCategory, updateCategory, renameCategory, loading }}>
       {children}
     </CategoriesContext.Provider>
   )

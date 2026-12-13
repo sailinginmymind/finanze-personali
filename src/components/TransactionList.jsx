@@ -2,8 +2,9 @@ import { useState, useEffect, useRef } from 'react'
 import { useTransactions } from '../context/TransactionContext'
 import { useCategories } from '../context/CategoriesContext'
 import { formatNumber } from '../utils/format'
+import TransactionItem from './TransactionItem'
 
-export default function TransactionList({ transactions }) {
+export default function TransactionList({ transactions, onUpdate }) {
   const { deleteTransaction } = useTransactions()
   const { categories } = useCategories()
   const [deleteTarget, setDeleteTarget] = useState(null)
@@ -43,7 +44,7 @@ export default function TransactionList({ transactions }) {
     )
   }
 
-  // Raggruppa per data (YYYY-MM-DD)
+  // Raggruppa per data
   const grouped = transactions.reduce((acc, t) => {
     const date = t.date
     if (!acc[date]) acc[date] = []
@@ -52,7 +53,6 @@ export default function TransactionList({ transactions }) {
   }, {})
   const sortedDates = Object.keys(grouped).sort((a, b) => b.localeCompare(a))
 
-  // Mese corrente per evidenziare l'intestazione
   const today = new Date()
   const currentMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`
 
@@ -81,33 +81,16 @@ export default function TransactionList({ transactions }) {
                   const cat = catList.find(c => c.name === t.category)
                   const emoji = cat?.emoji || (t.type === 'expense' ? '📌' : '💰')
                   const color = cat?.color || '#64748B'
+
                   return (
-                    <div
+                    <TransactionItem
                       key={t.id}
-                      className="group flex items-center justify-between bg-[var(--bg-secondary)] border border-[var(--border)] rounded-2xl p-3 sm:p-4 hover:border-[var(--text-secondary)]/30 hover:bg-[var(--bg-secondary)]/80 transition-all duration-300 active:scale-[0.98]"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center text-lg shrink-0" style={{ backgroundColor: `${color}20` }}>
-                          <span>{emoji}</span>
-                        </div>
-                        <div className="min-w-0">
-                          <p className="font-medium text-[var(--text-primary)] text-sm sm:text-base truncate">{t.note || t.category}</p>
-                          <p className="text-xs text-[var(--text-secondary)]">{t.category}</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                        <span className={`font-bold text-sm sm:text-base ${t.type === 'expense' ? 'text-[var(--danger)]' : 'text-[var(--success)]'}`}>
-                          {t.type === 'expense' ? '-' : '+'} €{formatNumber(t.amount)}
-                        </span>
-                        <button
-                          onClick={(e) => { e.stopPropagation(); handleDeleteRequest(t.id); }}
-                          className="text-slate-700 hover:text-[var(--danger)] transition-colors text-lg p-2 -mr-2 sm:opacity-0 sm:group-hover:opacity-100"
-                          aria-label="Elimina"
-                        >
-                          🗑️
-                        </button>
-                      </div>
-                    </div>
+                      transaction={t}
+                      categories={categories}
+                      fmtNumber={formatNumber}
+                      onUpdate={onUpdate}
+                      onDelete={handleDeleteRequest}
+                    />
                   )
                 })}
               </div>
@@ -116,6 +99,7 @@ export default function TransactionList({ transactions }) {
         })}
       </div>
 
+      {/* Modal conferma eliminazione */}
       {deleteTarget && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" onClick={handleOverlayClick}>
           <div ref={modalRef} className="bg-[var(--bg-secondary)] border border-[var(--border)] rounded-2xl p-6 w-full max-w-sm shadow-2xl animate-zoom-in">

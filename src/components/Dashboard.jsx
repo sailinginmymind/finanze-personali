@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, memo, useEffect } from 'react'
 import { Link } from 'react-router-dom'
+import { createPortal } from 'react-dom'
 import { useTransactions } from '../context/TransactionContext'
 import { useCategories } from '../context/CategoriesContext'
 import { useBudgets } from '../context/BudgetContext'
@@ -8,13 +9,15 @@ import { formatCurrency, maskCurrency, formatNumber, maskNumber } from '../utils
 import InsightsPanel from './InsightsPanel'
 import MonthlyProjection from './MonthlyProjection'
 import SavingsGoals from './SavingsGoals'
+import SubscriptionsWidget from './SubscriptionsWidget'
 import TransactionItem from './TransactionItem'
+import TransactionForm from './TransactionForm' // 👈 Import del form
+import BudgetManagerModal from './BudgetManagerModal'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, Cell
 } from 'recharts'
 
-// Icona occhio (aperto / chiuso) in stile outline
 const EyeIcon = ({ closed }) => (
   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
     {closed ? (
@@ -28,7 +31,7 @@ const EyeIcon = ({ closed }) => (
   </svg>
 )
 
-function CustomBarTooltip({ active, payload }) {
+const CustomBarTooltip = memo(({ active, payload }) => {
   const { isPrivacyEnabled } = usePrivacy()
   const fmt = isPrivacyEnabled ? maskCurrency : formatCurrency
   if (active && payload && payload.length) {
@@ -43,17 +46,23 @@ function CustomBarTooltip({ active, payload }) {
     )
   }
   return null
-}
+})
 
-export default function Dashboard() {
-  const { filteredTransactions, transactions, monthFilter } = useTransactions()
+function Dashboard() {
+  const { filteredTransactions, transactions, monthFilter, updateTransaction } = useTransactions() // 👈 Aggiunto updateTransaction
   const { categories } = useCategories()
   const { getBudget } = useBudgets()
   const { isPrivacyEnabled, togglePrivacy } = usePrivacy()
   const [activeTab, setActiveTab] = useState('expense')
+  const [showBudgetModal, setShowBudgetModal] = useState(false)
+  const [showBudgetInfo, setShowBudgetInfo] = useState(false)
 
-  const fmt = isPrivacyEnabled ? maskCurrency : formatCurrency
-  const fmtNumber = isPrivacyEnabled ? maskNumber : formatNumber
+  // 👇 STATI PER LA MODIFICA VELOCE DALLA DASHBOARD
+  const [editingTransaction, setEditingTransaction] = useState(null)
+  const [showEditModal, setShowEditModal] = useState(false)
+
+  const fmt = useMemo(() => isPrivacyEnabled ? maskCurrency : formatCurrency, [isPrivacyEnabled])
+  const fmtNumber = useMemo(() => isPrivacyEnabled ? maskNumber : formatNumber, [isPrivacyEnabled])
 
   const stats = useMemo(() => {
     const income = filteredTransactions.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0)
@@ -72,12 +81,16 @@ export default function Dashboard() {
     const expenseTrend = prevMonthExpense ? ((expense - prevMonthExpense) / prevMonthExpense * 100) : null
 
     const expenseByCategory = categories.expense
-      .map(cat => ({
-        name: cat.name,
-        value: filteredTransactions.filter(t => t.type === 'expense' && t.category === cat.name).reduce((s, t) => s + t.amount, 0),
-        color: cat.color,
-        emoji: cat.emoji
-      }))
+      .map(cat => {
+        const value = filteredTransactions.filter(t => t.type === 'expense' && t.category === cat.name).reduce((s, t) => s + t.amount, 0)
+        return {
+          name: cat.name,
+          value,
+          color: cat.color,
+          emoji: cat.emoji,
+          budget: monthFilter !== 'all' ? getBudget(monthFilter, cat.name) : 0
+        }
+      })
       .filter(c => c.value > 0)
       .sort((a, b) => b.value - a.value)
 
@@ -91,28 +104,46 @@ export default function Dashboard() {
       .filter(c => c.value > 0)
       .sort((a, b) => b.value - a.value)
 
-    // Ultime 5 transazioni per il mese selezionato (filteredTransactions)
     const recentTransactions = [...filteredTransactions]
       .sort((a, b) => b.date.localeCompare(a.date))
       .slice(0, 5)
 
-    // Ultime 10 transazioni di TUTTO l'archivio per la vista "Tutto l'anno"
     const allTransactions = [...transactions]
       .sort((a, b) => b.date.localeCompare(a.date))
       .slice(0, 10)
 
+    const hasBudgets = monthFilter !== 'all' && expenseByCategory.some(cat => cat.budget > 0)
+
     return { 
       income, expense, balance, incomeTrend, expenseTrend, 
       expenseByCategory, incomeByCategory, 
-      recentTransactions, allTransactions 
+      recentTransactions, allTransactions,
+      hasBudgets
     }
-  }, [filteredTransactions, transactions, monthFilter, categories])
+  }, [filteredTransactions, transactions, monthFilter, categories, getBudget])
 
-  const currentData = activeTab === 'expense' ? stats.expenseByCategory : stats.incomeByCategory
+  const currentData = useMemo(() => {
+    return activeTab === 'expense' ? stats.expenseByCategory : stats.incomeByCategory
+  }, [activeTab, stats.expenseByCategory, stats.incomeByCategory])
+
+  const openBudgetInfo = () => setShowBudgetInfo(true)
+  const closeBudgetInfo = () => setShowBudgetInfo(false)
+
+  // 👇 FUNZIONI PER LA MODIFICA VELOCE DALLA DASHBOARD
+  const handleEditTransaction = (transaction) => {
+    setEditingTransaction(transaction)
+    setShowEditModal(true)
+  }
+
+  const handleSaveEdit = async (updatedData) => {
+    await updateTransaction(editingTransaction.id, updatedData)
+    setShowEditModal(false)
+    setEditingTransaction(null)
+  }
 
   return (
     <section className="space-y-5">
-      {/* Hero Card – con occhio privacy a destra */}
+      {/* 1. SALDO */}
       <div className="bg-[var(--bg-secondary)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 shadow-lg">
         <div className="flex items-center justify-between mb-2">
           <p className="text-sm font-medium text-[var(--text-secondary)]">
@@ -148,24 +179,18 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Insights: SEMPRE visibili (sia per mese che per anno) */}
+      {/* 2. INSIGHTS */}
       <InsightsPanel isYearly={monthFilter === 'all'} />
 
-      {/* Previsione fine mese (solo mese corrente e se non è "Tutto l'anno") */}
+      {/* 3. PREVISIONE FINE MESE */}
       {monthFilter !== 'all' && <MonthlyProjection />}
 
-      {/* Obiettivi di risparmio (sempre visibili) */}
-      <SavingsGoals />
-
-      {/* Se "Tutto l'anno" mostra le ultime transazioni, altrimenti le ultime transazioni del mese */}
+      {/* 4. ULTIME TRANSAZIONI */}
       {monthFilter === 'all' ? (
         <div className="bg-[var(--bg-secondary)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 shadow-lg">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-sm font-semibold text-[var(--text-primary)]">Ultime transazioni dell'anno</h2>
-            <Link
-              to="/transactions"
-              className="text-xs font-medium text-[var(--accent)] hover:text-[var(--accent-hover)] transition-colors"
-            >
+            <Link to="/transactions" className="text-xs font-medium text-[var(--accent)] hover:text-[var(--accent-hover)] transition-colors">
               Vedi tutte →
             </Link>
           </div>
@@ -174,7 +199,13 @@ export default function Dashboard() {
           ) : (
             <div className="space-y-2">
               {stats.allTransactions.map(t => (
-                <TransactionItem key={t.id} transaction={t} categories={categories} fmtNumber={fmtNumber} />
+                <TransactionItem 
+                  key={t.id} 
+                  transaction={t} 
+                  categories={categories} 
+                  fmtNumber={fmtNumber}
+                  onUpdate={handleEditTransaction} // 👈 Aggiunto onUpdate
+                />
               ))}
             </div>
           )}
@@ -183,10 +214,7 @@ export default function Dashboard() {
         <div className="bg-[var(--bg-secondary)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 shadow-lg">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-sm font-semibold text-[var(--text-primary)]">Ultime transazioni</h2>
-            <Link
-              to="/transactions"
-              className="text-xs font-medium text-[var(--accent)] hover:text-[var(--accent-hover)] transition-colors"
-            >
+            <Link to="/transactions" className="text-xs font-medium text-[var(--accent)] hover:text-[var(--accent-hover)] transition-colors">
               Vedi tutte →
             </Link>
           </div>
@@ -195,14 +223,26 @@ export default function Dashboard() {
           ) : (
             <div className="space-y-2">
               {stats.recentTransactions.map(t => (
-                <TransactionItem key={t.id} transaction={t} categories={categories} fmtNumber={fmtNumber} />
+                <TransactionItem 
+                  key={t.id} 
+                  transaction={t} 
+                  categories={categories} 
+                  fmtNumber={fmtNumber}
+                  onUpdate={handleEditTransaction} // 👈 Aggiunto onUpdate
+                />
               ))}
             </div>
           )}
         </div>
       )}
 
-      {/* Tab: Spese / Entrate con budget */}
+      {/* 5. OBIETTIVI DI RISPARMIO */}
+      <SavingsGoals />
+
+      {/* 5b. ABBONAMENTI */}
+      <SubscriptionsWidget />
+
+      {/* 6. GRAFICO SPESE / ENTRATE */}
       <div className="bg-[var(--bg-secondary)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 shadow-lg">
         <div className="flex gap-2 mb-4">
           <button
@@ -228,64 +268,191 @@ export default function Dashboard() {
             Nessuna {activeTab === 'expense' ? 'spesa' : 'entrata'}
           </p>
         ) : (
-          <>
-            {/* 👇 CONTENITORE GRAFICO CON min-height FISSA per ridurre CLS */}
-            <div style={{ minHeight: '240px', width: '100%' }}>
-              <ResponsiveContainer width="100%" height={Math.max(currentData.length * 44, 200)}>
-                <BarChart layout="vertical" data={currentData} margin={{ left: 0, right: 20 }}>
-                  <defs>
-                    {currentData.map((entry, idx) => (
-                      <linearGradient key={idx} id={`barGrad-${activeTab}-${idx}`} x1="0" y1="0" x2="1" y2="0">
-                        <stop offset="0%" stopColor={entry.color} stopOpacity={0.9} />
-                        <stop offset="100%" stopColor={entry.color} stopOpacity={0.4} />
-                      </linearGradient>
-                    ))}
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
-                  <XAxis type="number" tick={{ fill: 'var(--text-secondary)', fontSize: 12 }} />
-                  <YAxis dataKey="name" type="category" tick={{ fill: 'var(--text-primary)', fontSize: 13 }} width={100} axisLine={false} tickLine={false} />
-                  <Tooltip content={<CustomBarTooltip />} cursor={{ fill: 'rgba(255,255,255,0.02)' }} />
-                  <Bar dataKey="value" radius={[0,8,8,0]} isAnimationActive={false} barSize={24}>
-                    {currentData.map((entry, idx) => (
-                      <Cell key={idx} fill={`url(#barGrad-${activeTab}-${idx})`} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-
-            {activeTab === 'expense' && monthFilter !== 'all' && (
-              <div className="mt-4 space-y-2">
-                <h3 className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">Budget mensile</h3>
-                {stats.expenseByCategory.map(cat => {
-                  const budget = getBudget(monthFilter, cat.name)
-                  if (budget === 0) return null
-                  const spent = cat.value
-                  const percent = Math.min((spent / budget) * 100, 100)
-                  const isOver = spent > budget
-                  return (
-                    <div key={cat.name} className="flex items-center gap-2 text-xs">
-                      <span className="w-20 truncate text-[var(--text-secondary)]">{cat.emoji} {cat.name}</span>
-                      <div className="flex-1 h-1.5 bg-[var(--border)] rounded-full overflow-hidden">
-                        <div
-                          className="h-full rounded-full transition-all"
-                          style={{
-                            width: `${percent}%`,
-                            backgroundColor: isOver ? 'var(--danger)' : cat.color
-                          }}
-                        />
-                      </div>
-                      <span className="w-20 text-right text-[var(--text-secondary)]">
-                        {fmt(spent)} / {fmt(budget)}
-                      </span>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-          </>
+          <div style={{ minHeight: '240px', width: '100%' }}>
+            <ResponsiveContainer width="100%" height={Math.max(currentData.length * 44, 200)}>
+              <BarChart layout="vertical" data={currentData} margin={{ left: 0, right: 20 }}>
+                <defs>
+                  {currentData.map((entry, idx) => (
+                    <linearGradient key={idx} id={`barGrad-${activeTab}-${idx}`} x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stopColor={entry.color} stopOpacity={0.9} />
+                      <stop offset="100%" stopColor={entry.color} stopOpacity={0.4} />
+                    </linearGradient>
+                  ))}
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
+                <XAxis type="number" tick={{ fill: 'var(--text-secondary)', fontSize: 12 }} />
+                <YAxis dataKey="name" type="category" tick={{ fill: 'var(--text-primary)', fontSize: 13 }} width={100} axisLine={false} tickLine={false} />
+                <Tooltip content={<CustomBarTooltip />} cursor={{ fill: 'rgba(255,255,255,0.02)' }} />
+                <Bar dataKey="value" radius={[0,8,8,0]} isAnimationActive={false} barSize={24}>
+                  {currentData.map((entry, idx) => (
+                    <Cell key={idx} fill={`url(#barGrad-${activeTab}-${idx})`} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
         )}
       </div>
+
+      {/* 7. BUDGET MENSILE (card separata) */}
+      {monthFilter !== 'all' && (
+        <div className="bg-[var(--bg-secondary)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 shadow-lg space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-[var(--text-primary)] flex items-center gap-2">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5 text-[var(--accent)]">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              Budget mensile
+              <button
+                onClick={openBudgetInfo}
+                className="w-5 h-5 rounded-full bg-[var(--accent)]/20 text-[var(--accent)] text-xs font-bold flex items-center justify-center hover:bg-[var(--accent)]/30 transition-colors shrink-0"
+                aria-label="Info sul budget"
+                title="Come funziona il budget mensile"
+              >
+                i
+              </button>
+            </h3>
+            <button
+              onClick={() => setShowBudgetModal(true)}
+              className="text-xs bg-[var(--accent)]/20 text-[var(--accent)] hover:bg-[var(--accent)]/30 px-3 py-1.5 rounded-full transition-colors"
+            >
+              + Nuovo
+            </button>
+          </div>
+
+          {stats.hasBudgets ? (
+            <div className="space-y-2">
+              {stats.expenseByCategory.map(cat => {
+                const budget = cat.budget
+                if (budget === 0) return null
+                const spent = cat.value
+                const percent = Math.min((spent / budget) * 100, 100)
+                const isOver = spent > budget
+                return (
+                  <div key={cat.name} className="flex items-center gap-2 text-xs">
+                    <span className="w-20 truncate text-[var(--text-secondary)]">{cat.emoji} {cat.name}</span>
+                    <div className="flex-1 h-1.5 bg-[var(--border)] rounded-full overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all"
+                        style={{
+                          width: `${percent}%`,
+                          backgroundColor: isOver ? 'var(--danger)' : cat.color
+                        }}
+                      />
+                    </div>
+                    <span className="w-20 text-right text-[var(--text-secondary)]">
+                      {fmt(spent)} / {fmt(budget)}
+                    </span>
+                  </div>
+                )
+              })}
+            </div>
+          ) : (
+            <div className="bg-white/5 rounded-xl p-4 text-center border border-dashed border-[var(--border)]">
+              <p className="text-sm text-[var(--text-secondary)]">
+                Non hai ancora impostato limiti di budget per questo mese.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Modali */}
+      {showBudgetModal && (
+        <BudgetManagerModal
+          onClose={() => setShowBudgetModal(false)}
+          month={monthFilter}
+        />
+      )}
+
+      {showBudgetInfo && createPortal(
+        <BudgetInfoModal onClose={closeBudgetInfo} />,
+        document.body
+      )}
+
+      {/* 👇 Aggiunto il modale di modifica dalla Dashboard */}
+      {showEditModal && (
+        <TransactionForm
+          transaction={editingTransaction}
+          onSave={handleSaveEdit}
+          onClose={() => {
+            setShowEditModal(false)
+            setEditingTransaction(null)
+          }}
+        />
+      )}
     </section>
   )
 }
+
+// ============================================================
+// MODALE INFO BUDGET
+// ============================================================
+function BudgetInfoModal({ onClose }) {
+  useEffect(() => {
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = ''
+    }
+  }, [])
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-3 sm:p-4" onClick={onClose}>
+      <div 
+        className="w-full max-w-lg bg-[var(--bg-secondary)] border border-[var(--border)] rounded-3xl p-4 sm:p-6 pt-safe pb-safe shadow-2xl max-h-[85vh] overflow-y-auto animate-zoom-in"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex justify-between items-center mb-4">
+          <h3 className="text-base sm:text-lg font-bold text-[var(--text-primary)] flex items-center gap-2">
+            <span>💰</span> Come funziona il budget mensile
+          </h3>
+          <button
+            onClick={onClose}
+            className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-2xl leading-none"
+          >
+            &times;
+          </button>
+        </div>
+
+        <div className="space-y-4 text-sm text-[var(--text-secondary)]">
+          <p>
+            Il <span className="text-[var(--text-primary)] font-medium">Budget mensile</span> ti aiuta a controllare le spese per categoria, evitando di superare i limiti che ti sei prefissato.
+          </p>
+
+          <div className="bg-white/5 rounded-xl p-4 space-y-2">
+            <p className="text-[var(--text-primary)] font-medium">📊 Come funziona</p>
+            <ul className="space-y-2 text-xs sm:text-sm">
+              <li>Per ogni categoria di spesa puoi impostare un <strong>limite mensile</strong>.</li>
+              <li>La <span className="text-[var(--accent)]">barra colorata</span> mostra quanto hai speso rispetto al limite: 
+                <span className="text-[var(--success)]"> verde</span> se sei sotto, 
+                <span className="text-[var(--danger)]"> rosso</span> se hai superato.</li>
+              <li>Puoi <strong>modificare il budget</strong> in qualsiasi momento dalla sezione "Gestione Budget" nel profilo.</li>
+            </ul>
+          </div>
+
+          <div className="bg-white/5 rounded-xl p-4 space-y-2">
+            <p className="text-[var(--text-primary)] font-medium">🔄 Perché è utile</p>
+            <ul className="space-y-1.5 text-xs sm:text-sm list-disc list-inside">
+              <li>Ti aiuta a <strong>non sforare</strong> le spese previste.</li>
+              <li>Dà una <strong>visione chiara</strong> di dove stai spendendo di più.</li>
+              <li>Permette di <strong>correggere il tiro</strong> durante il mese.</li>
+            </ul>
+          </div>
+
+          <div className="bg-white/5 rounded-xl p-3 text-center text-xs text-[var(--text-secondary)] italic">
+            I budget vengono salvati per ogni mese e puoi impostarli con pochi click.
+          </div>
+        </div>
+
+        <button
+          onClick={onClose}
+          className="w-full mt-4 px-4 py-2 rounded-full text-sm font-medium bg-[var(--accent)] text-[var(--bg-primary)] hover:bg-[var(--accent-hover)] transition-colors"
+        >
+          Ho capito
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export default memo(Dashboard)

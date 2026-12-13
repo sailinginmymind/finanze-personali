@@ -1,0 +1,188 @@
+[
+  {
+  "version": "1.1.12",
+  "date": "2026-11-24",
+  "title": "🎯 Gestione completa di Abbonamenti, Categorie e Budget",
+  "changes": [
+    "🔄 Abbonamenti: migliorata la gestione con possibilità di inserire e modificare gli abbonamenti esistenti",
+    "🟢 Abbonamenti: aggiunta la possibilità di attivare e disattivare gli abbonamenti senza eliminarli",
+    "🏷️ Categorie e Budget: migliorata la gestione delle categorie e la creazione di budget personalizzati per categoria",
+    "📈 Budget: aggiunto il monitoraggio delle spese rispetto agli importi previsti",
+    "📅 Budget: possibilità di consultare e monitorare i budget mese per mese oppure sull’intero anno"
+  ]
+},
+  {
+    "version": "1.1.11",
+    "date": "2026-11-22",
+    "title": "🧠 Nuova Analisi Dettagliata: Insights, Heatmap, Tab Abitudini & Trend",
+    "changes": [
+      "🧠 Sezione Abitudini & Pattern: aggiunte nuove metriche comportamentali tra cui la Heatmap del mese cliccabile (con modale per il dettaglio delle spese del singolo giorno), spesa aggregata per giorno della settimana (ultimi 3 mesi), confronto tra spese ricorrenti vs una tantum e distribuzione delle spese per fasce di importo (<10€, 10-50€, ecc.)",
+      "📐 Regola 50/30/20: aggiunto il calcolo automatico dello scostamento percentuale rispetto ai target di Bisogni (50%), Desideri (30%) e Risparmio (20%)",
+      "📈 Tab Trend & Anno su Anno (YoY): nuova vista temporale a 12 mesi con grafico dell'andamento (entrate, uscite, saldo cumulativo e media mobile a 3 mesi delle spese) e confronto diretto Anno su Anno con lo stesso mese dell'anno precedente",
+      "🏷️ Top note, merchant e spese singole: aggiunte la classifica delle 10 descrizioni di spesa più pesanti (con numero di occorrenze), l'indicatore di concentrazione nelle prime 3 categorie e la top 5 delle spese singole più elevate del periodo",
+      "🎯 Budget vs Actual e Rapporto di risparmio: visualizzazione dell'avanzamento dei budget impostati con importo residuo o sforamento, e grafico dell'evoluzione del tasso di risparmio mensile (min, media e max)",
+      "💡 Sistema informativo integrato (InfoSystem): introduzione dei pulsanti 'i' e modali esplicativi con supporto alla formattazione inline per comprendere al meglio grafici, metriche e suggerimenti",
+      "✏️ Modifica rapida dalla Dashboard: aggiunto il supporto alla modifica rapida di qualsiasi transazione direttamente dai riquadri delle ultime transazioni in Dashboard"
+    ]
+  },
+  {
+    "version": "1.1.10",
+    "date": "2026-11-18",
+    "title": "📊 Drill-down categorie, fix mobile modali e fix eliminazione transazioni",
+    "changes": [
+      "📊 Analytics: cliccando su una categoria in 'Dettaglio Categorie' ora si apre il dettaglio dei suoi movimenti con due tab dedicate ('Transazioni' e 'Andamento'), invece del solo grafico temporale",
+      "🎯 Analytics: cliccando su una fetta della torta 'Distribuzione Spese' si apre direttamente la lista delle transazioni di quella categoria",
+      "📅 Analytics: transazioni raggruppate per mese con intestazione sticky nel dettaglio categoria, per una lettura più chiara anche con molti movimenti",
+      "📱 Analytics: modale di dettaglio categoria come card floating su mobile, con margini su tutti i lati, senza più sbordare dai bordi",
+      "🔒 Analytics: scroll del body bloccato mentre il modale di dettaglio è aperto, niente più scroll accidentale della pagina sotto",
+      "🎨 Analytics: KPI responsive (importi non più troncati su mobile), etichette dei grafici più leggibili, lista categorie a 2 colonne su desktop",
+      "🧮 Analytics: media giornaliera delle spese corretta anche in modalità 'Tutto l'anno' (calcolata sul range reale delle transazioni)",
+      "🐛 Fix: eliminare una transazione non apre più il doppio modale (dettagli + conferma eliminazione) a causa della propagazione del click alla riga",
+      "🎯 Analytics: risolta l'ambiguità tra categorie omonime (es. 'Altro' spesa vs 'Altro' entrata) nel dettaglio storico della categoria"
+    ]
+  },
+  {
+    "version": "1.1.9",
+    "date": "2026-08-12",
+    "title": "🖱️ Navigazione rapida, Dettagli transazione e Modali centrati",
+    "changes": [
+      "🏠 Home rapida su desktop: cliccando sull'icona 'F' o sul logo 'Fin.Io' nella Sidebar si torna alla Dashboard.",
+      "💬 Miglioramenti alla schermata di Feedback: ora include valutazione a stelle, campo email opzionale, e apre il client di posta in una nuova finestra con un comodo popup di conferma. L'email del profilo viene inserita automaticamente nel corpo del messaggio.",
+      "🎯 Centraggio perfetto di tutti i modali informativi: risolto il problema che faceva scivolare i modali (Insight, Previsione, Obiettivi, Budget) a causa del drag & drop. Ora si aprono sempre al centro dello schermo con scroll bloccato.",
+      "📄 Dettagli transazione migliorati: cliccando su una transazione si apre una card con informazioni aggiuntive (giorno della settimana, giorni trascorsi) e un pulsante per modificare rapidamente. I tre puntini del menu sono sempre visibili su desktop e mobile.",
+      "✏️ Modifica transazione unificata: la funzionalità di modifica è ora disponibile sia dalla pagina Transazioni che dalla Dashboard (nelle 'Ultime transazioni'), con lo stesso modale intuitivo.",
+      "🔄 Menu contestuale intelligente: il menu a tre puntini si chiude automaticamente quando si clicca fuori di esso, migliorando l'usabilità."
+    ]
+  },
+  {
+    "version": "1.1.8",
+    "date": "2026-08-03",
+    "title": "💰 Saldo cumulativo, modalità Offline e Pull-to-Refresh",
+    "changes": [
+      "💾 Saldo cumulativo in tutta l'app: la logica finanziaria è stata completamente rivista. Il saldo ora si trascina da un mese all'altro in modo coerente su Dashboard, Analisi e Transazioni, evitando il ripartire da 0 a inizio mese.",
+      "📶 Modalità Offline completa: l'app funziona perfettamente senza connessione grazie al salvataggio dei dati in cache (localStorage). Le transazioni aggiunte offline vengono accodate e sincronizzate automaticamente su Supabase non appena la connessione torna attiva.",
+      "📱 Pull-to-Refresh intelligente: sulla Dashboard è stato aggiunto il gesto 'Pull to Refresh'. L'animazione è sempre visibile per dare feedback, ma una logica di debounce (10 secondi) impedisce di sovraccaricare Supabase con chiamate inutili.",
+      "🔍 Ricerca intelligente nelle transazioni: la barra di ricerca ora scansiona automaticamente tutta la cronologia (non solo il mese caricato). I risultati vengono trovati anche se vecchi di mesi, con messaggi più chiari in caso di assenza di risultati.",
+      "🧠 Miglioramento del pannello 'Attività usuali': risolto il bug che generava importi 'NaN' nei suggerimenti. Il sistema riconosce ora con precisione i pattern ricorrenti, compreso il giorno specifico della settimana (es. parcheggio del Venerdì), e suggerisce l'importo esatto della singola transazione.",
+      "🚀 Performance e UI su mobile: rimosse le animazioni di ingresso dai grafici e gli scroll verticali interni per una navigazione più fluida. Nel modale 'Modifica profilo', è stato rimosso l'autoFocus per evitare l'apertura automatica della tastiera."
+    ]
+  },
+  {
+    "version": "1.1.7",
+    "date": "2026-07-30",
+    "title": "📊 Filtri avanzati transazioni e nuovi grafici",
+    "changes": [
+      "Transaction list: adesso mostra il riepilogo dei totali (entrate, uscite e saldo) in base a ciò che viene cercato o filtrato",
+      "Aggiunta la possibilità di filtrare le transazioni per periodo (ultimo mese, ultimi 3/6/12 mesi o mese specifico) direttamente dalla lista",
+      "Inserimento di nuovi grafici e approfondimenti nell'Analisi Dettagliata (es. tasso di risparmio e andamento temporale)"
+    ]
+  },
+  {
+    "version": "1.1.6",
+    "date": "2026-07-20",
+    "title": "🎯 Piani di abbonamento, import/export dati e redesign abbonamenti",
+    "changes": [
+      "Aggiunta sezione 'Piani di abbonamento' nel profilo (Free, Plus, Premium) – versione dimostrativa",
+      "Galleria orizzontale su mobile per scorrere tra i piani",
+      "Tasto 'Invita un amico' per condividere Fin.Io (con supporto nativo su mobile e copia link su desktop)",
+      "Redesign completo della sezione abbonamenti: più minimal e pulita, con emoji personalizzabili",
+      "Aggiunta importazione da file JSON (ripristino completo dei dati)",
+      "Migliorata l'esportazione JSON con nome file contenente la data",
+      "Aggiunta conferma dettagliata per azioni distruttive (cancellazione dati, import demo, import JSON)",
+      "Sistemato il padding inferiore per evitare che la BottomNav copra il footer",
+      "Migliorata l'usabilità del profilo: pulsanti 'Modifica profilo' e 'Mostra statistiche' più visibili",
+      "Mockup dei piani di abbonamento con toggle mensile/annuale e sconto del 20% sull'annuale"
+    ]
+  },
+  {
+    "version": "1.1.5",
+    "date": "2026-07-18",
+    "title": "✨ Dashboard personalizzabile, fix abitudini di spesa e altro",
+    "changes": [
+      "Personalizzazione dell'ordine delle card in dashboard – tieni premuto per spostarle in base a ciò che ti interessa tenere sott'occhio",
+      "Sistemazione cronologica delle transazioni: ora le più recenti sono sempre in alto",
+      "Fix sulle abitudini di spesa: ora il sistema suggerisce la singola transazione ricorrente, non la media della categoria",
+      "Inserimento abbonamenti – work in progress (interfaccia base pronta)"
+    ]
+  },
+  {
+    "version": "1.1.4",
+    "date": "2026-07-11",
+    "title": "🧮 Formattazione importi e modifica transazioni",
+    "changes": [
+      "Aggiunta la possibilità di modificare le transazioni direttamente dalla lista (pulsante ✏️)",
+      "Migliorate le pagine di Login e di Registrazione",
+      "Inserita la funzionalità - Cambio Passowrd - nella pagina Profilo",
+      "Creazione del componente AmountInput per la formattazione automatica degli importi",
+      "Uniformata la formattazione degli importi in: Transazioni, Budget, Obiettivi di risparmio",
+      "Sostituiti i pulsanti di azione con un menu a tre puntini (⋮) per un'interfaccia più pulita",
+      "Risolto il problema dello zoom automatico su mobile durante l'inserimento di dati",
+      "Aggiunta selezione automatica del testo e conferma con Enter (uso Desktop) su tutti i campi input"
+    ]
+  },
+  {
+    "version": "1.1.3",
+    "date": "2026-07-10",
+    "title": "🎨 Ottimizzazioni",
+    "changes": [
+      "Correzione di un errore che faceva zoomare la pagina in alcune situazioni quando si inserivano nuove transazioni",
+      "Aggiunta la possibilità di modificare la transazione direttamente dalla lista delle transazioni"
+    ]
+  },
+  {
+    "version": "1.1.2",
+    "date": "2026-07-09",
+    "title": "🎨 Miglioramenti UI e ottimizzazioni",
+    "changes": [
+      "Riorganizzata la Dashboard: le 'Ultime transazioni' ora sono sopra 'Obiettivi di risparmio'",
+      "Il 'Budget mensile' è ora una card separata, con pulsante 'i' per info dettagliate",
+      "Ottimizzata la visualizzazione su mobile dei modali informativi (rispetto notch)",
+      "Uniformato lo stile dei pulsanti 'Aggiungi' in Gestione Categorie e Gestione Budget",
+      "Migliorata la sezione 'Budget mensile' con messaggio informativo quando non ci sono budget",
+      "Ridotta la dimensione del campo emoji in modifica categoria"
+    ]
+  },
+  {
+    "version": "1.1.1",
+    "date": "2026-07-09",
+    "title": "✨ Nuove funzionalità e miglioramenti",
+    "changes": [
+      "Aggiunte spiegazioni dettagliate sul funzionamento di: Previsione Fine Mese, Insight, Obiettivi di risparmio",
+      "Migliorata la leggibilità dei tooltip nei grafici",
+      "Corretto bug nel calcolo degli obiettivi di risparmio",
+      "Ottimizzata la gestione degli importi per evitare valori errori",
+      "Aggiunto -TransactionPattern- per suggerire automaticamente la categoria di una transazione in base alla frequenza e al nome della transazione"
+    ]
+  },
+  {
+    "version": "1.0.1",
+    "date": "2026-07-08",
+    "title": "🐛 Fix e miglioramenti",
+    "changes": [
+      "Corretto bug nell'export PDF e CSV",
+      "Migliorata e implementata l'interfaccia profilo",
+      "Ottimizzazioni performance",
+      "Aggiunto banner di installazione",
+      "Aggiunto banner di aggiornamento"
+    ]
+  },
+  {
+    "version": "1.0.0",
+    "date": "2026-07-07",
+    "title": "🚀 Prima release ufficiale",
+    "changes": [
+      "Gestione completa di entrate e spese",
+      "Dashboard con grafici e statistiche",
+      "Categorie personalizzabili",
+      "Budget mensili per categoria",
+      "Obiettivi di risparmio",
+      "Esportazione CSV e PDF",
+      "Tema chiaro/scuro",
+      "Privacy toggle, per nascondere i dati sensibili",
+      "PWA installabile",
+      "Autenticazione con Supabase",
+      "Suggerimenti intelligenti",
+      "Banner di installazione e aggiornamenti"
+    ]
+  }
+]

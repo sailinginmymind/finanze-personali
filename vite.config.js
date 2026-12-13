@@ -2,12 +2,24 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import tailwindcss from '@tailwindcss/vite'
+import compression from 'vite-plugin-compression'
+import { visualizer } from 'rollup-plugin-visualizer'
+import { readFileSync } from 'fs'
+
+const pkg = JSON.parse(readFileSync('./package.json', 'utf-8'))
 
 export default defineConfig({
   base: '/finanze-personali/',
+  
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+    __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+  },
+  
   plugins: [
     react(),
     tailwindcss(),
+    
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'pwa-192x192.png', 'pwa-512x512.png'],
@@ -31,15 +43,26 @@ export default defineConfig({
         globPatterns: ['**/*.{html,js,css,woff2,png,svg,webp}'],
         runtimeCaching: [
           {
-            urlPattern: /\.(?:js|css|png|svg|webp)$/,
+            urlPattern: /\.(?:js|css)$/,
             handler: 'CacheFirst',
             options: {
               cacheName: 'static-assets',
               expiration: {
-                maxEntries: 50,
-                maxAgeSeconds: 60 * 60 * 24 * 30
-              }
-            }
+                maxEntries: 30,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+            },
+          },
+          {
+            urlPattern: /\.(?:png|svg|webp)$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'image-assets',
+              expiration: {
+                maxEntries: 20,
+                maxAgeSeconds: 60 * 60 * 24 * 365,
+              },
+            },
           },
           {
             urlPattern: /\/finanze-personali\/$/,
@@ -48,9 +71,9 @@ export default defineConfig({
               cacheName: 'html-cache',
               expiration: {
                 maxEntries: 5,
-                maxAgeSeconds: 60 * 60 * 24
-              }
-            }
+                maxAgeSeconds: 60 * 60 * 24,
+              },
+            },
           },
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/,
@@ -59,9 +82,9 @@ export default defineConfig({
               cacheName: 'google-fonts-stylesheets',
               expiration: {
                 maxEntries: 5,
-                maxAgeSeconds: 60 * 60 * 24 * 30
-              }
-            }
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+            },
           },
           {
             urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/,
@@ -70,43 +93,119 @@ export default defineConfig({
               cacheName: 'google-fonts-webfonts',
               expiration: {
                 maxEntries: 10,
-                maxAgeSeconds: 60 * 60 * 24 * 365
-              }
-            }
-          }
-        ]
-      }
-    })
+                maxAgeSeconds: 60 * 60 * 24 * 365,
+              },
+            },
+          },
+        ],
+      },
+    }),
+    
+    compression({
+      algorithm: 'brotliCompress',
+      ext: '.br',
+      threshold: 1024,
+      deleteOriginalAssets: false,
+    }),
+    
+    compression({
+      algorithm: 'gzip',
+      ext: '.gz',
+      threshold: 1024,
+      deleteOriginalAssets: false,
+    }),
+    
+    visualizer({
+      filename: 'dist/bundle-analysis.html',
+      open: true,
+      gzipSize: true,
+      brotliSize: true,
+      template: 'treemap',
+    }),
   ],
   
   build: {
+    target: 'es2020',
+    minify: 'terser',
+    terserOptions: {
+      compress: {
+        drop_console: true,
+        drop_debugger: true,
+        pure_funcs: ['console.log', 'console.info', 'console.debug', 'console.warn'],
+      },
+      mangle: {
+        safari10: true,
+      },
+      format: {
+        comments: false,
+      },
+    },
+    
     rollupOptions: {
       output: {
-        // 👇 manualChunks come FUNZIONE (compatibile con Rolldown)
+        chunkFileNames: 'assets/[name]-[hash].js',
+        entryFileNames: 'assets/[name]-[hash].js',
+        assetFileNames: 'assets/[name]-[hash].[ext]',
+        
         manualChunks(id) {
           if (id.includes('node_modules')) {
-            // React e React Router
             if (id.includes('react') || id.includes('react-dom') || id.includes('react-router')) {
               return 'react-vendor'
             }
-            // Recharts
-            if (id.includes('recharts')) {
-              return 'recharts'
+            if (id.includes('recharts') || id.includes('d3-')) {
+              return 'charts-vendor'
             }
-            // Altre librerie
+            if (id.includes('@supabase')) {
+              return 'supabase-vendor'
+            }
+            if (id.includes('jspdf') || id.includes('html2canvas') || id.includes('jspdf-autotable')) {
+              return 'pdf-vendor'
+            }
+            if (id.includes('uuid')) {
+              return 'utils-vendor'
+            }
             return 'vendor-other'
           }
-        }
-      }
+        },
+      },
     },
-    chunkSizeWarningLimit: 1000,
+    
+    chunkSizeWarningLimit: 300,
     cssMinify: true,
-    sourcemap: false
+    sourcemap: false,
+    
+    commonjsOptions: {
+      include: [/node_modules/],
+      extensions: ['.js', '.cjs'],
+    },
   },
   
   server: {
     watch: {
-      usePolling: false
-    }
-  }
+      usePolling: false,
+    },
+    hmr: {
+      overlay: true,
+    },
+  },
+  
+  optimizeDeps: {
+    include: [
+      'react',
+      'react-dom',
+      'react-router-dom',
+      '@supabase/supabase-js',
+      'uuid',
+      'recharts',
+      'jspdf',
+      'jspdf-autotable',
+      'html2canvas',
+    ],
+  },
+  
+  resolve: {
+    alias: {
+      '@': '/src',
+    },
+  },
 })
