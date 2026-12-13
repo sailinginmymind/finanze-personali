@@ -171,7 +171,10 @@ export function TransactionProvider({ children }) {
   }, [user])
 
   const filteredTransactions = useMemo(() => {
-    if (monthFilter === 'all') return transactions
+    if (monthFilter === 'all') {
+      const currentYear = String(new Date().getFullYear())
+      return transactions.filter(t => t.date?.startsWith(currentYear))
+    }
     return transactions.filter(t => t.date.startsWith(monthFilter))
   }, [transactions, monthFilter])
 
