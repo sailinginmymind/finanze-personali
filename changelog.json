@@ -1,4 +1,15 @@
 [
+    {
+    "version": "1.1.14",
+    "date": "2026-12-14",
+    "title": "🔐 Restyling Login, recupero password e miglioramenti Dashboard",
+    "changes": [
+      "🎨 Login: ridisegnata completamente la pagina di accesso, con una nuova interfaccia a due pannelli, identità visiva rinnovata e migliore adattamento agli schermi",
+      "🔐 Recupero password: implementato il recupero tramite email con Supabase, con gestione del collegamento ricevuto e nuova pagina per impostare la password",
+      "📊 Dashboard – Budget: introdotti colori dinamici per la barra di avanzamento, verde sotto l'80%, giallo tra l'80% e il 100% e rosso oltre il budget",
+      "📅 Selettore periodo: sostituita la dicitura 'Tutto l'anno' con 'Tutto lo storico', per descrivere più chiaramente l'intervallo delle transazioni visualizzate"
+    ]
+  },
   {
   "version": "1.1.13",
   "date": "2026-12-13",
