@@ -1,5 +1,22 @@
 [
   {
+  "version": "1.1.13",
+  "date": "2026-12-13",
+  "title": "📶 Modalità Offline completa e sincronizzazione intelligente",
+  "changes": [
+    "📶 Modalità Offline: esteso il supporto offline a tutte le principali sezioni dell'app: transazioni, categorie, budget, obiettivi di risparmio e abbonamenti",
+    "💾 Cache locale: introdotto IndexedDB per salvare i dati sul dispositivo e mantenerli disponibili anche dopo la chiusura o il ricaricamento dell'app",
+    "🔄 Sincronizzazione automatica: le operazioni effettuate offline vengono accodate e sincronizzate automaticamente con Supabase al ripristino della connessione",
+    "✏️ Transazioni: possibilità di aggiungere, modificare ed eliminare movimenti anche senza connessione",
+    "🏷️ Categorie e Budget: gestione delle categorie e aggiornamento dei budget disponibili anche offline",
+    "🎯 Obiettivi di risparmio: possibilità di creare ed eliminare obiettivi e registrare nuovi versamenti senza connessione",
+    "🔔 Abbonamenti: gestione delle operazioni sugli abbonamenti anche in modalità offline",
+    "📊 Stato sincronizzazione: migliorata la gestione delle operazioni in sospeso, con conteggio, segnalazione degli errori e possibilità di riprovare la sincronizzazione",
+    "🔐 Sicurezza dei dati: separazione della cache e delle operazioni in coda per utente, per evitare commistioni tra account diversi",
+    "🛠️ Architettura: centralizzata la gestione dei dati locali e della sincronizzazione, mantenendo Supabase come database remoto"
+  ]
+},
+  {
   "version": "1.1.12",
   "date": "2026-11-24",
   "title": "🎯 Gestione completa di Abbonamenti, Categorie e Budget",
